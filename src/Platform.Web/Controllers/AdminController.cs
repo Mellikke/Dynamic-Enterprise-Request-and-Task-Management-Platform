@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -12,7 +13,8 @@ using Platform.Web.Models.ViewModels;
 
 namespace Platform.Web.Controllers;
 
-// NOT: Cookie girişi tamamlanınca sınıfın başına [Authorize(Roles = "Admin")] eklenecek.
+// Tüm admin sayfaları sadece Admin rolüyle giriş yapmış kullanıcıya açıktır.
+[Authorize(Roles = "Admin")]
 public class AdminController : Controller
 {
     private static readonly CultureInfo Turkce = CultureInfo.GetCultureInfo("tr-TR");
@@ -145,9 +147,10 @@ public class AdminController : Controller
     }
 
     // ---------------- Departmana Yönetici Atama ----------------
-    // Atanabilecek kişi: bu departmanda çalışan, aktif, Yönetici rolünde ve başka bir departmanı yönetmeyen personel.
+    // Atanabilecek kişi: bu departmanda çalışan, aktif ve başka bir departmanı yönetmeyen personel (rolü fark etmez).
+    // Atama tek adımdır: seçilen kişinin rolü otomatik olarak Yönetici yapılır.
+    // Yerinden alınan eski yönetici başka bir departmanı yönetmediği için rolü Çalışan'a döner.
     // "Yönetici yok" seçeneği yoktur; mevcut yönetici yalnızca başka biriyle değiştirilebilir.
-    // Eski yöneticinin rolü otomatik değiştirilmez.
 
     [HttpGet]
     public async Task<IActionResult> DepartmanYoneticisi([FromRoute] int id)
@@ -194,11 +197,8 @@ public class AdminController : Controller
         }
 
         // 5) Aday kontrolleri — açılır listeye güvenilmez, hepsi sunucuda yeniden kontrol edilir.
-        var aday = await _db.Employees
-            .AsNoTracking()
-            .Where(e => e.Id == yoneticiId)
-            .Select(e => new { e.FirstName, e.LastName, e.IsActive, e.RoleId, e.DepartmentId })
-            .FirstOrDefaultAsync();
+        // Rolü değişeceği için takip edilerek (tracking) okunur.
+        var aday = await _db.Employees.FirstOrDefaultAsync(e => e.Id == yoneticiId);
 
         if (aday is null)
         {
@@ -210,11 +210,6 @@ public class AdminController : Controller
             {
                 ModelState.AddModelError(nameof(model.YoneticiId),
                     "Admin hesapları departman yöneticisi olarak atanamaz.");
-            }
-            else if (aday.RoleId != Role.ManagerId)
-            {
-                ModelState.AddModelError(nameof(model.YoneticiId),
-                    "Sadece Yönetici rolündeki personel atanabilir. Bu kişiyi atamak için önce Personel Düzenleme ekranından rolünü Yönetici yapın.");
             }
 
             if (!aday.IsActive)
@@ -248,9 +243,22 @@ public class AdminController : Controller
             return await YoneticiFormunuGosterAsync(id, model);
         }
 
-        // 6) Kayıt: sadece ManagerId değişir. Eski yöneticinin rolüne dokunulmaz.
+        // 6) Kayıt: departmanın yöneticisi değişir ve seçilen kişinin rolü Yönetici yapılır.
         var ilkAtama = departman.ManagerId is null;
+        var eskiYoneticiId = departman.ManagerId;
         departman.ManagerId = yoneticiId;
+        aday!.RoleId = Role.ManagerId;
+
+        // Eski yönetici artık hiçbir departmanı yönetmiyor (bir kişi en fazla bir departman yönetir),
+        // bu yüzden rolü Çalışan'a döner. Aksi halde "departmanı olmayan yönetici" olarak kalırdı.
+        if (eskiYoneticiId is int eskiId)
+        {
+            var eskiYonetici = await _db.Employees.FirstOrDefaultAsync(e => e.Id == eskiId);
+            if (eskiYonetici is not null && eskiYonetici.RoleId == Role.ManagerId)
+            {
+                eskiYonetici.RoleId = Role.EmployeeId;
+            }
+        }
 
         try
         {
@@ -262,7 +270,7 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Departmanlar));
         }
 
-        var adSoyad = $"{aday!.FirstName} {aday.LastName}";
+        var adSoyad = $"{aday.FirstName} {aday.LastName}";
         TempData["Basari"] = ilkAtama
             ? $"{adSoyad}, {departman.Name} departmanının yöneticisi olarak atandı."
             : $"{departman.Name} departmanının yöneticisi {adSoyad} olarak değiştirildi.";
@@ -305,7 +313,7 @@ public class AdminController : Controller
             .AsNoTracking()
             .Where(e => e.DepartmentId == id
                         && e.IsActive
-                        && e.RoleId == Role.ManagerId
+                        && e.RoleId != Role.AdminId
                         && !_db.Departments.Any(d => d.ManagerId == e.Id && d.Id != id))
             .OrderBy(e => e.FirstName).ThenBy(e => e.LastName)
             .Select(e => new SelectListItem { Value = e.Id.ToString(), Text = e.FirstName + " " + e.LastName })
@@ -316,12 +324,51 @@ public class AdminController : Controller
 
     // ---------------- Personel Yönetimi ----------------
 
+    // Departmana göre filtrelenebilir personel listesi.
+    // ?departman=5 → sadece o departman, ?departman=0 → departmanı atanmamış personel, parametre yok → herkes.
     [HttpGet]
-    public async Task<IActionResult> Personeller()
+    public async Task<IActionResult> Personeller([FromQuery(Name = "departman")] int? departmanId)
     {
-        var personeller = await _db.Employees
-            .AsNoTracking()
-            .OrderBy(e => e.FirstName).ThenBy(e => e.LastName)
+        if (departmanId is < 0)
+        {
+            departmanId = null;
+        }
+
+        var departmanlar = await DepartmanSecenekleriAsync();
+        string? seciliAd = null;
+
+        if (departmanId == PersonellerSayfaViewModel.DepartmansizFiltre)
+        {
+            seciliAd = "Departmanı atanmamış";
+        }
+        else if (departmanId is int id)
+        {
+            seciliAd = departmanlar.FirstOrDefault(d => d.Value == id.ToString())?.Text;
+
+            // Olmayan bir departman Id'si gelirse filtre yok sayılır, tüm liste gösterilir.
+            if (seciliAd is null)
+            {
+                departmanId = null;
+            }
+        }
+
+        var sorgu = _db.Employees.AsNoTracking();
+
+        if (departmanId == PersonellerSayfaViewModel.DepartmansizFiltre)
+        {
+            sorgu = sorgu.Where(e => e.DepartmentId == null);
+        }
+        else if (departmanId is int filtreId)
+        {
+            sorgu = sorgu.Where(e => e.DepartmentId == filtreId);
+        }
+
+        // Departmana göre gruplu görünsün diye önce departman adına, sonra ada göre sıralanır.
+        // Departmanı olmayanlar en sona gelir.
+        var personeller = await sorgu
+            .OrderBy(e => e.Department == null)
+            .ThenBy(e => e.Department!.Name)
+            .ThenBy(e => e.FirstName).ThenBy(e => e.LastName)
             .Select(e => new PersonelListeViewModel
             {
                 Id = e.Id,
@@ -335,7 +382,20 @@ public class AdminController : Controller
             })
             .ToListAsync();
 
-        return View(personeller);
+        foreach (var secenek in departmanlar)
+        {
+            secenek.Selected = secenek.Value == departmanId?.ToString();
+        }
+
+        var model = new PersonellerSayfaViewModel
+        {
+            SeciliDepartmanId = departmanId,
+            SeciliDepartmanAdi = seciliAd,
+            Departmanlar = departmanlar,
+            Personeller = personeller
+        };
+
+        return View(model);
     }
 
     [HttpGet]
@@ -376,6 +436,12 @@ public class AdminController : Controller
         if (model.DepartmanId is <= 0)
         {
             ModelState.AddModelError(nameof(model.DepartmanId), "Geçersiz departman seçimi.");
+        }
+
+        // Yönetici, departmanının yöneticisi olarak kaydedileceği için departman zorunludur.
+        if (model.RolId == Role.ManagerId && model.DepartmanId is null)
+        {
+            ModelState.AddModelError(nameof(model.DepartmanId), YoneticiDepartmanZorunluMesaji);
         }
 
         if (!ModelState.IsValid)
@@ -419,6 +485,9 @@ public class AdminController : Controller
 
         _db.Employees.Add(personel);
 
+        // Personel kaydı ve (Yönetici ise) departman yöneticiliği birlikte kaydedilir; biri başarısız olursa hiçbiri kaydedilmez.
+        await using var islem = await _db.Database.BeginTransactionAsync();
+
         try
         {
             await _db.SaveChangesAsync();
@@ -432,7 +501,17 @@ public class AdminController : Controller
             return await PersonelFormunuGeriDonAsync(model);
         }
 
-        TempData["Basari"] = $"{personel.FirstName} {personel.LastName} personeli eklendi.";
+        var mesaj = $"{personel.FirstName} {personel.LastName} personeli eklendi.";
+
+        // Rolü Yönetici seçildiyse departmanın yöneticisi olarak da kaydedilir (iki ayrı ekranda seçmeye gerek kalmaz).
+        if (personel.RoleId == Role.ManagerId && personel.DepartmentId is int yonetecegiDepartmanId)
+        {
+            mesaj += " " + await DepartmanYoneticisiYapAsync(personel, yonetecegiDepartmanId);
+        }
+
+        await islem.CommitAsync();
+
+        TempData["Basari"] = mesaj;
         return RedirectToAction(nameof(Personeller));
     }
 
@@ -494,32 +573,10 @@ public class AdminController : Controller
             ModelState.AddModelError(nameof(model.DepartmanId), "Seçilen departman bulunamadı.");
         }
 
-        // Departman yöneticisi kuralları: yerine başka yönetici atanmadan rolü, aktifliği ve departmanı değişemez.
-        var yonettigi = await YonettigiDepartmanlarAsync(id);
-        if (yonettigi.Count > 0)
+        // Yönetici, departmanının yöneticisi olarak kaydedileceği için departman zorunludur.
+        if (model.RolId == Role.ManagerId && model.Aktif && model.DepartmanId is null)
         {
-            var departmanlar = YonetilenDepartmanMetni(yonettigi);
-
-            if (model.RolId != Role.ManagerId)
-            {
-                ModelState.AddModelError(nameof(model.RolId),
-                    $"Bu personel {departmanlar} yöneticisi olduğu için rolü Çalışan yapılamaz. " +
-                    "Önce departmana başka bir yönetici atanmalıdır.");
-            }
-
-            if (!model.Aktif)
-            {
-                ModelState.AddModelError(nameof(model.Aktif),
-                    $"Bu personel {departmanlar} yöneticisi olduğu için pasif yapılamaz. " +
-                    "Önce departmana başka bir yönetici atanmalıdır.");
-            }
-
-            if (model.DepartmanId != personel.DepartmentId)
-            {
-                ModelState.AddModelError(nameof(model.DepartmanId),
-                    $"Bu personel {departmanlar} yöneticisi olduğu için departmanı değiştirilemez. " +
-                    "Önce departmana başka bir yönetici atanmalıdır.");
-            }
+            ModelState.AddModelError(nameof(model.DepartmanId), YoneticiDepartmanZorunluMesaji);
         }
 
         if (!ModelState.IsValid)
@@ -529,8 +586,21 @@ public class AdminController : Controller
 
         var adSoyad = $"{personel.FirstName} {personel.LastName}";
 
+        // Rol ile departman yöneticiliği senkron mu? (Aktif Yönetici ⇔ kendi departmanının yöneticisi.)
+        // Eskiden iki ayrı ekranda girildiği için senkron olmayan kayıtlar, bu ekranda "Kaydet"e basınca düzelir.
+        var yoneticiOlmali = model.RolId == Role.ManagerId && model.Aktif;
+        var yonettigiDepartmanIdleri = await _db.Departments
+            .AsNoTracking()
+            .Where(d => d.ManagerId == id)
+            .Select(d => d.Id)
+            .ToListAsync();
+        var senkron = yoneticiOlmali
+            ? yonettigiDepartmanIdleri.Count == 1 && yonettigiDepartmanIdleri[0] == model.DepartmanId
+            : yonettigiDepartmanIdleri.Count == 0;
+
         // 4) Değişiklik yoksa veritabanına yazma.
-        if (personel.DepartmentId == model.DepartmanId &&
+        if (senkron &&
+            personel.DepartmentId == model.DepartmanId &&
             personel.RoleId == model.RolId &&
             personel.IsActive == model.Aktif)
         {
@@ -540,15 +610,39 @@ public class AdminController : Controller
 
         // 5) Sadece izin verilen üç alan güncellenir; ad, soyad, e-posta ve şifreye dokunulmaz.
         personel.DepartmentId = model.DepartmanId;
-        personel.RoleId = model.RolId!.Value;
+
+        // Pasif yapılan yönetici, departman yöneticiliğinden çıkarıldığı için Çalışan rolüne döner.
+        personel.RoleId = model.RolId == Role.ManagerId && !model.Aktif ? Role.EmployeeId : model.RolId!.Value;
 
         // ENTEGRASYON NOTU: IsActive = false olan personel giriş yapamamalıdır. Giriş sistemi hem girişte
         // hem de mevcut oturumlarda (cookie doğrulanırken) IsActive alanını kontrol etmelidir.
         personel.IsActive = model.Aktif;
 
+        var mesaj = $"{adSoyad} güncellendi.";
+
+        // Personel güncellemesi ve departman yöneticiliği birlikte kaydedilir; biri başarısız olursa hiçbiri kaydedilmez.
+        await using var islem = await _db.Database.BeginTransactionAsync();
+
         try
         {
-            await _db.SaveChangesAsync();
+            if (yoneticiOlmali)
+            {
+                await _db.SaveChangesAsync();
+                mesaj += " " + await DepartmanYoneticisiYapAsync(personel, model.DepartmanId!.Value);
+            }
+            else
+            {
+                // Artık yönetici değil (rolü Çalışan yapıldı ya da pasifleşti): yönettiği departman yöneticisiz kalır.
+                var bosalanlar = await YoneticilikleriniKaldirAsync(id);
+                await _db.SaveChangesAsync();
+
+                if (bosalanlar.Count > 0)
+                {
+                    mesaj += $" {YonetilenDepartmanMetni(bosalanlar)} yöneticisi artık yok; Departmanlar sayfasından yeni yönetici atayabilirsin.";
+                }
+            }
+
+            await islem.CommitAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -557,7 +651,7 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Personeller));
         }
 
-        TempData["Basari"] = $"{adSoyad} güncellendi.";
+        TempData["Basari"] = mesaj;
         return RedirectToAction(nameof(Personeller));
     }
 
@@ -620,8 +714,73 @@ public class AdminController : Controller
             : $"{string.Join(", ", departmanlar)} departmanlarının";
     }
 
+    // ---------------- Rol ↔ departman yöneticiliği senkronu ----------------
+    // Kural: aktif "Yönetici" rolündeki kişi tam olarak bir departmanın (kendi departmanının) yöneticisidir;
+    // bir departmanın da en fazla bir yöneticisi vardır. Rol ve Departments.ManagerId her zaman birlikte güncellenir.
+
+    // Personeli departmanının yöneticisi yapar ve rolünü Yönetici yapar.
+    // - Personel başka bir departmanı yönetiyorsa oradan çıkarılır.
+    // - Departmanın başka bir yöneticisi varsa onun rolü Çalışan'a döner.
+    // Değişiklikleri kaydeder (çağıran taraf transaction içinde çağırmalıdır) ve kullanıcıya gösterilecek mesajı döner.
+    private async Task<string> DepartmanYoneticisiYapAsync(Employee personel, int departmanId)
+    {
+        // 1) Önce eski departman(lar)ı boşaltılıp kaydedilir; aksi halde "bir kişi tek departman yönetir"
+        //    tekil index'i, yeni departmana yazarken geçici olarak ihlal edilebilir.
+        var digerleri = await _db.Departments
+            .Where(d => d.ManagerId == personel.Id && d.Id != departmanId)
+            .ToListAsync();
+
+        foreach (var diger in digerleri)
+        {
+            diger.ManagerId = null;
+        }
+
+        await _db.SaveChangesAsync();
+
+        // 2) Departmanın mevcut yöneticisi varsa yerinden alınır.
+        var departman = await _db.Departments.FirstAsync(d => d.Id == departmanId);
+        var mesaj = $"{departman.Name} departmanının yöneticisi olarak kaydedildi.";
+
+        if (departman.ManagerId is int eskiId && eskiId != personel.Id)
+        {
+            var eski = await _db.Employees.FirstOrDefaultAsync(e => e.Id == eskiId);
+            if (eski is not null)
+            {
+                if (eski.RoleId == Role.ManagerId)
+                {
+                    eski.RoleId = Role.EmployeeId;
+                }
+
+                mesaj += $" Önceki yönetici {eski.FullName} artık Çalışan rolünde.";
+            }
+        }
+
+        departman.ManagerId = personel.Id;
+        personel.RoleId = Role.ManagerId;
+        await _db.SaveChangesAsync();
+
+        return mesaj;
+    }
+
+    // Personelin yönettiği departmanların yöneticisini boşaltır (kaydetmez). Boşalan departman adlarını döner.
+    private async Task<List<string>> YoneticilikleriniKaldirAsync(int personelId)
+    {
+        var departmanlar = await _db.Departments
+            .Where(d => d.ManagerId == personelId)
+            .OrderBy(d => d.Name)
+            .ToListAsync();
+
+        foreach (var departman in departmanlar)
+        {
+            departman.ManagerId = null;
+        }
+
+        return departmanlar.Select(d => d.Name).ToList();
+    }
+
     // ---------------- Yardımcılar ----------------
 
+    private const string YoneticiDepartmanZorunluMesaji = "Yönetici rolündeki personel için departman seçilmelidir.";
     private const string EpostaCakismaMesaji = "Bu e-posta adresiyle kayıtlı bir personel zaten var.";
     private const string AdminDuzenlenemezMesaji = "Admin hesapları bu ekrandan düzenlenemez.";
 

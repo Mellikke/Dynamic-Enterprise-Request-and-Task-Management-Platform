@@ -40,7 +40,9 @@ namespace Platform.Web.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ManagerId");
+                    b.HasIndex("ManagerId")
+                        .IsUnique()
+                        .HasFilter("[ManagerId] IS NOT NULL");
 
                     b.ToTable("Departments");
                 });
@@ -166,7 +168,17 @@ namespace Platform.Web.Migrations
                     b.Property<DateTime>("AssignedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.Property<int>("TaskId")
@@ -229,6 +241,9 @@ namespace Platform.Web.Migrations
                     b.Property<int>("CreatedById")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -236,7 +251,7 @@ namespace Platform.Web.Migrations
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("GroupId")
+                    b.Property<int?>("GroupId")
                         .HasColumnType("int");
 
                     b.Property<int>("Priority")
@@ -257,9 +272,14 @@ namespace Platform.Web.Migrations
 
                     b.HasIndex("CreatedById");
 
+                    b.HasIndex("DepartmentId");
+
                     b.HasIndex("GroupId");
 
-                    b.ToTable("Tasks");
+                    b.ToTable("Tasks", t =>
+                        {
+                            t.HasCheckConstraint("CK_Tasks_DepartmentOrGroup", "[DepartmentId] IS NOT NULL OR [GroupId] IS NOT NULL");
+                        });
                 });
 
             modelBuilder.Entity("Platform.Web.Models.Department", b =>
@@ -347,13 +367,19 @@ namespace Platform.Web.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
+                    b.HasOne("Platform.Web.Models.Department", "Department")
+                        .WithMany("Tasks")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("Platform.Web.Models.TaskGroup", "Group")
                         .WithMany("Tasks")
                         .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("CreatedBy");
+
+                    b.Navigation("Department");
 
                     b.Navigation("Group");
                 });
@@ -361,6 +387,8 @@ namespace Platform.Web.Migrations
             modelBuilder.Entity("Platform.Web.Models.Department", b =>
                 {
                     b.Navigation("Employees");
+
+                    b.Navigation("Tasks");
                 });
 
             modelBuilder.Entity("Platform.Web.Models.Role", b =>

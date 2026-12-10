@@ -30,7 +30,8 @@
       <i class="bi bi-exclamation-triangle"></i>
       Bu personel <strong>@string.Join(", ", Model.YonettigiDepartmanlar)</strong>
       @(Model.YonettigiDepartmanlar.Count == 1 ? "departmanının" : "departmanlarının") yöneticisi.
-      Yerine başka bir yönetici atanmadan rolü Çalışan yapılamaz, pasif yapılamaz ve departmanı değiştirilemez.
+      Rolü Çalışan yapılır ya da pasifleştirilirse departman yöneticisiz kalır. Departmanı değiştirilirse
+      yeni departmanının yöneticisi olur (o departmanın önceki yöneticisi Çalışan rolüne döner).
     </div>
   }
 

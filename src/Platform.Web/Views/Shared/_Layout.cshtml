@@ -1,4 +1,16 @@
-﻿<!DOCTYPE html>
+﻿@{
+    var adminMi = User.IsInRole("Admin");
+    var yoneticiMi = User.IsInRole("Yonetici");
+    var calisanMi = User.IsInRole("Calisan");
+    var anaSayfa = adminMi ? "/Admin/adminDashboard" : yoneticiMi ? "/Yonetici" : calisanMi ? "/Calisan" : "/";
+    var rolAdi = adminMi ? "Admin" : yoneticiMi ? "Yönetici" : calisanMi ? "Çalışan" : "";
+
+    // "Beni unutma" seçilmeden açılan oturum sadece açıldığı sekmede geçerlidir (aşağıdaki script'e bakın).
+    var geciciOturum = User.Identity?.IsAuthenticated == true
+        && User.FindFirst(Platform.Web.Controllers.HomeController.BeniUnutmaClaim)?.Value != "1";
+    var yeniGiris = TempData[Platform.Web.Controllers.HomeController.YeniGirisAnahtari] is true;
+}
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="UTF-8">
@@ -6,12 +18,31 @@
   <title>@ViewData["Title"] - Platform</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="~/css/panel.css" asp-append-version="true" />
+
+  @if (geciciOturum)
+  {
+    @* "Beni unutma" seçilmediyse: oturum sadece bu sekme açık kaldığı sürece geçerli.
+       sessionStorage sekme kapanınca silinir. Giriş anında not düşülür; not yoksa (sekme kapatılıp
+       site yeniden açılmışsa) sayfa gösterilmeden çıkış yapılır. *@
+    <script>
+      (function () {
+        try {
+          if (@(yeniGiris ? "true" : "false")) {
+            sessionStorage.setItem("oturumAcik", "1");
+          } else if (sessionStorage.getItem("oturumAcik") !== "1") {
+            window.__oturumKapat = true;
+            document.documentElement.style.visibility = "hidden";
+          }
+        } catch (e) { /* sessionStorage kullanılamıyorsa oturum normal devam eder */ }
+      })();
+    </script>
+  }
 </head>
 <body>
 
   <!-- Üst bar -->
   <header class="ust-bar">
-    <a class="marka" href="#">Platform</a>
+    <a class="marka" href="@anaSayfa">Platform</a>
 
     <button type="button" class="menu-btn" id="menuBtn" aria-label="Menüyü aç/kapat">
       <i class="bi bi-list"></i>
@@ -31,27 +62,54 @@
         <a href="#">Profilim</a>
         <a href="#">Ayarlar</a>
         <hr>
-        <a href="/">Çıkış Yap</a>
+        <form id="cikisFormu" asp-controller="Home" asp-action="Cikis" method="post">
+          <button type="submit">Çıkış Yap</button>
+        </form>
       </div>
     </div>
   </header>
 
   <!-- Sol menü -->
   <nav class="yan-menu">
-    <div class="menu-baslik">Ana</div>
-    <a class="menu-link" href="/Admin/adminDashboard"><i class="bi bi-speedometer2"></i> Panel</a>
+    @if (adminMi)
+    {
+      <div class="menu-baslik">Ana</div>
+      <a class="menu-link" href="/Admin/adminDashboard"><i class="bi bi-speedometer2"></i> Panel</a>
 
-    <div class="menu-baslik">Görev Yönetimi</div>
-    <a class="menu-link" href="#"><i class="bi bi-people"></i> Gruplar</a>
-    <a class="menu-link" href="#"><i class="bi bi-list-check"></i> Görevler</a>
+      <div class="menu-baslik">Görev Yönetimi</div>
+      <a class="menu-link" href="#"><i class="bi bi-people"></i> Gruplar</a>
+      <a class="menu-link" href="#"><i class="bi bi-list-check"></i> Görevler</a>
 
-    <div class="menu-baslik">Yönetim</div>
-    <a class="menu-link" href="/Admin/Departmanlar"><i class="bi bi-building"></i> Departmanlar</a>
-    <a class="menu-link" href="/Admin/Personeller"><i class="bi bi-person-badge"></i> Çalışanlar</a>
+      <div class="menu-baslik">Yönetim</div>
+      <a class="menu-link" href="/Admin/Departmanlar"><i class="bi bi-building"></i> Departmanlar</a>
+      <a class="menu-link" href="/Admin/Personeller"><i class="bi bi-person-badge"></i> Çalışanlar</a>
+    }
+    else if (yoneticiMi)
+    {
+      <div class="menu-baslik">Ana</div>
+      <a class="menu-link" href="/Yonetici"><i class="bi bi-speedometer2"></i> Panel</a>
+
+      <div class="menu-baslik">Görev Yönetimi</div>
+      <a class="menu-link" href="/Yonetici/Gorevler"><i class="bi bi-list-check"></i> Görevler</a>
+      <a class="menu-link" href="/Yonetici/GorevEkle"><i class="bi bi-plus-circle"></i> Yeni Görev</a>
+
+      <div class="menu-baslik">Departmanım</div>
+      <a class="menu-link" href="/Yonetici/Calisanlarim"><i class="bi bi-people"></i> Çalışanlarım</a>
+      <a class="menu-link" href="/Yonetici/CalisanEkle"><i class="bi bi-person-plus"></i> Yeni Çalışan</a>
+    }
+    else if (calisanMi)
+    {
+      <div class="menu-baslik">Görevler</div>
+      <a class="menu-link" href="/Calisan"><i class="bi bi-list-check"></i> Görevlerim</a>
+    }
 
     <div class="yan-alt">
       Giriş yapan:<br>
-      <strong>Admin</strong>
+      <strong>@User.Identity?.Name</strong>
+      @if (rolAdi != "")
+      {
+        <br><span>@rolAdi</span>
+      }
     </div>
   </nav>
 
@@ -83,6 +141,30 @@
     document.addEventListener("click", function () {
       kullaniciMenu.classList.remove("acik");
     });
+  </script>
+
+  <script>
+    // Bulunulan sayfanın menü bağlantısını vurgula
+    (function () {
+      const yol = window.location.pathname.toLowerCase().replace(/\/$/, "");
+      let enIyi = null;
+      document.querySelectorAll(".menu-link").forEach(function (link) {
+        const hedef = (link.getAttribute("href") || "").toLowerCase();
+        if (hedef === "#" || hedef === "") return;
+        if (yol === hedef || yol.startsWith(hedef + "/")) {
+          if (!enIyi || hedef.length > enIyi.getAttribute("href").length) enIyi = link;
+        }
+      });
+      if (enIyi) enIyi.classList.add("aktif");
+    })();
+  </script>
+
+  <script>
+    // Sekme kapatılıp tekrar açıldıysa (Beni unutma seçili değilken) oturumu kapat.
+    if (window.__oturumKapat) {
+      sessionStorage.removeItem("oturumAcik");
+      document.getElementById("cikisFormu").submit();
+    }
   </script>
 
   @await RenderSectionAsync("Scripts", required: false)

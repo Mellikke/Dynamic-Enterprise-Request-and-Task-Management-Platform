@@ -1,0 +1,138 @@
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model CalisanGorevlerimViewModel
+@{
+    ViewData["Title"] = "Görevlerim";
+    var islemVerisi = new ViewDataDictionary(ViewData) { ["CalisanId"] = Model.CalisanId };
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<p class="sayfa-aciklama">Size atanan görevler. Görev birkaç kişiye bölündüyse sadece kendi payınızı bitirirsiniz; herkes bitirince görev yöneticinizin onayına gider, yönetici onaylayınca "Tamamlandı" olur.</p>
+
+@if (TempData["Basari"] is string basari)
+{
+  <div class="uyari uyari-basari">@basari</div>
+}
+@if (TempData["Hata"] is string hata)
+{
+  <div class="uyari uyari-hata">@hata</div>
+}
+
+<div class="kartlar">
+  <div class="ozet-kart">
+    <div class="ozet-ikon ikon-bekliyor"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="ozet-sayi">@Model.Bekleyen</div><div class="ozet-etiket">Bekleyen</div></div>
+  </div>
+  <div class="ozet-kart">
+    <div class="ozet-ikon"><i class="bi bi-arrow-repeat"></i></div>
+    <div><div class="ozet-sayi">@Model.DevamEden</div><div class="ozet-etiket">Devam Eden</div></div>
+  </div>
+  <div class="ozet-kart">
+    <div class="ozet-ikon ikon-onay"><i class="bi bi-hourglass-top"></i></div>
+    <div><div class="ozet-sayi">@Model.OnayBekleyen</div><div class="ozet-etiket">Onay Bekleyen</div></div>
+  </div>
+  <div class="ozet-kart">
+    <div class="ozet-ikon ikon-tamam"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="ozet-sayi">@Model.Tamamlanan</div><div class="ozet-etiket">Tamamlanan</div></div>
+  </div>
+  <div class="ozet-kart">
+    <div class="ozet-ikon ikon-uyari"><i class="bi bi-exclamation-triangle"></i></div>
+    <div><div class="ozet-sayi">@Model.Geciken</div><div class="ozet-etiket">Geciken</div></div>
+  </div>
+</div>
+
+<section class="panel-kutu">
+  <div class="sekmeler">
+    <a class="sekme @(Model.DurumFiltresi is null ? "aktif" : null)" asp-action="Index">Tümü</a>
+    @foreach (var durum in GorevEtiketleri.SiraliDurumlar)
+    {
+      <a class="sekme @(Model.DurumFiltresi == durum ? "aktif" : null)" asp-action="Index" asp-route-durum="@durum">@GorevEtiketleri.Durum(durum)</a>
+    }
+  </div>
+
+  @if (Model.Gorevler.Count == 0)
+  {
+    <div class="bos-durum">
+      <i class="bi bi-clipboard-check"></i>
+      @(Model.DurumFiltresi is null ? "Size atanmış görev yok." : "Bu durumda görev yok.")
+    </div>
+  }
+  else
+  {
+    <div class="tablo-sarici">
+      <table class="tablo">
+        <thead>
+          <tr>
+            <th>Görev</th>
+            <th>Veren</th>
+            <th>Öncelik</th>
+            <th>Durum</th>
+            <th>Bitiş</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var gorev in Model.Gorevler)
+          {
+            var payim = gorev.Kisiler.FirstOrDefault(k => k.CalisanId == Model.CalisanId);
+            var digerleri = gorev.Kisiler.Where(k => k.CalisanId != Model.CalisanId).ToList();
+            <tr class="tiklanabilir-satir" data-href="@Url.Action("GorevDetay", new { id = gorev.Id })">
+              <td>
+                <a class="gorev-baslik-link" asp-action="GorevDetay" asp-route-id="@gorev.Id"><strong>@gorev.Baslik</strong></a>
+                @if (!string.IsNullOrWhiteSpace(gorev.Aciklama))
+                {
+                  <div class="gorev-aciklama">@gorev.Aciklama</div>
+                }
+                @if (!string.IsNullOrWhiteSpace(payim?.Pay))
+                {
+                  <div class="pay-kutusu"><i class="bi bi-person-check"></i> <strong>Sizin payınız:</strong> @payim.Pay</div>
+                }
+                @if (digerleri.Count > 0)
+                {
+                  <div class="gorev-aciklama">
+                    Ekip:
+                    @for (var i = 0; i < digerleri.Count; i++)
+                    {
+                      var kisi = digerleri[i];
+                      <span>@kisi.AdSoyad <span class="soluk">(@GorevEtiketleri.KisiDurumu(kisi.Durum))</span>@(i < digerleri.Count - 1 ? ", " : "")</span>
+                    }
+                  </div>
+                }
+              </td>
+              <td>@gorev.OlusturanAdi</td>
+              <td><span class="rozet @GorevEtiketleri.OncelikRozeti(gorev.Oncelik)">@GorevEtiketleri.Oncelik(gorev.Oncelik)</span></td>
+              <td>
+                <span class="rozet @GorevEtiketleri.DurumRozeti(gorev.Durum)">@GorevEtiketleri.Durum(gorev.Durum)</span>
+                @if (gorev.Gecikmis)
+                {
+                  <span class="rozet rozet-gecikmis">Gecikti</span>
+                }
+                @if (payim is not null && gorev.Kisiler.Count > 1 && gorev.Durum != TaskItemStatus.Completed)
+                {
+                  <div class="gorev-aciklama">Sizin durumunuz: @GorevEtiketleri.KisiDurumu(payim.Durum)</div>
+                }
+              </td>
+              <td class="@(gorev.Gecikmis ? "gecikmis" : null)">@GorevEtiketleri.Tarih(gorev.BitisTarihi)</td>
+              <td>
+                <partial name="_GorevIslemleri" model="gorev" view-data="islemVerisi" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<script>
+  // Satırın herhangi bir yerine tıklanınca görev detayı açılır (buton, form ve linkler hariç).
+  document.querySelectorAll('tr.tiklanabilir-satir').forEach(function (satir) {
+    satir.addEventListener('click', function (e) {
+      if (e.target.closest('a, button, form, input')) return;
+      if (window.getSelection && window.getSelection().toString()) return; // metin seçiliyorsa açma
+      window.location.href = satir.dataset.href;
+    });
+  });
+</script>

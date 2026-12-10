@@ -1,0 +1,112 @@
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model GorevSatiri
+@{
+    ViewData["Title"] = "Görev Detayı";
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<div class="sayfa-ust">
+  <a class="tablo-link" asp-action="Gorevler"><i class="bi bi-arrow-left"></i> Görevlere dön</a>
+  <div class="satir-butonlar">
+    <a class="buton buton-birincil" asp-action="GorevDuzenle" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Düzenle</a>
+    <form asp-action="GorevSil" asp-route-id="@Model.Id" method="post"
+          onsubmit="return confirm('Bu görev kalıcı olarak silinsin mi?');">
+      <button type="submit" class="buton buton-tehlike"><i class="bi bi-trash"></i> Sil</button>
+    </form>
+  </div>
+</div>
+
+@if (TempData["Basari"] is string basari)
+{
+  <div class="uyari uyari-basari">@basari</div>
+}
+@if (TempData["Hata"] is string hata)
+{
+  <div class="uyari uyari-hata">@hata</div>
+}
+
+@if (Model.Durum == TaskItemStatus.AwaitingApproval)
+{
+  <div class="onay-kutusu">
+    <span><i class="bi bi-hourglass-top"></i> Atanan herkes payını bitirdi. Onaylarsanız görev <strong>Tamamlandı</strong> olur; "Geri gönder" herkesi geri gönderir (tek kişi için aşağıdaki listeyi kullanın).</span>
+    <div class="satir-butonlar">
+      <form asp-action="GorevOnayla" asp-route-id="@Model.Id" method="post">
+        <button type="submit" class="buton buton-basari buton-kucuk"><i class="bi bi-check-lg"></i> Onayla</button>
+      </form>
+      <form asp-action="GorevGeriGonder" asp-route-id="@Model.Id" method="post"
+            onsubmit="return confirm('Görev çalışana geri gönderilsin mi? Durumu tekrar Devam Ediyor olacak.');">
+        <button type="submit" class="buton buton-ikincil buton-kucuk"><i class="bi bi-arrow-return-left"></i> Geri gönder</button>
+      </form>
+    </div>
+  </div>
+}
+
+<section class="panel-kutu">
+  <h2>@Model.Baslik</h2>
+  <p>
+    <span class="rozet @GorevEtiketleri.DurumRozeti(Model.Durum)">@GorevEtiketleri.Durum(Model.Durum)</span>
+    <span class="rozet @GorevEtiketleri.OncelikRozeti(Model.Oncelik)">Öncelik: @GorevEtiketleri.Oncelik(Model.Oncelik)</span>
+    @if (Model.Gecikmis)
+    {
+      <span class="rozet rozet-gecikmis">Gecikti</span>
+    }
+  </p>
+
+  <dl class="bilgi-liste">
+    <div class="bilgi-genis"><dt>Açıklama</dt><dd>@(string.IsNullOrWhiteSpace(Model.Aciklama) ? "—" : Model.Aciklama)</dd></div>
+    <div><dt>Departman</dt><dd>@(Model.DepartmanAdi ?? "—")</dd></div>
+    <div><dt>Oluşturan</dt><dd>@Model.OlusturanAdi</dd></div>
+    <div><dt>Başlangıç</dt><dd>@GorevEtiketleri.Tarih(Model.BaslangicTarihi)</dd></div>
+    <div><dt>Bitiş</dt><dd class="@(Model.Gecikmis ? "gecikmis" : null)">@GorevEtiketleri.Tarih(Model.BitisTarihi)</dd></div>
+    <div><dt>Oluşturulma</dt><dd>@GorevEtiketleri.Zaman(Model.OlusturmaTarihi)</dd></div>
+    <div><dt>Tamamlanma</dt><dd>@GorevEtiketleri.Zaman(Model.TamamlanmaTarihi)</dd></div>
+  </dl>
+</section>
+
+<section class="panel-kutu">
+  <h2>Kişiler ve payları <span class="soluk" style="font-size:14px;font-weight:400;">(@Model.BitirenSayisi / @Model.Kisiler.Count kişi bitirdi)</span></h2>
+  @if (Model.Kisiler.Count == 0)
+  {
+    <div class="bos-durum">Bu göreve kimse atanmamış.</div>
+  }
+  else
+  {
+    <div class="tablo-sarici">
+      <table class="tablo">
+        <thead>
+          <tr>
+            <th>Kişi</th>
+            <th>Payı</th>
+            <th>Durumu</th>
+            <th>Bitirme</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var kisi in Model.Kisiler)
+          {
+            <tr>
+              <td>@kisi.AdSoyad</td>
+              <td>@(string.IsNullOrWhiteSpace(kisi.Pay) ? "Görevin tamamı" : kisi.Pay)</td>
+              <td><span class="rozet @GorevEtiketleri.KisiDurumRozeti(kisi.Durum)">@GorevEtiketleri.KisiDurumu(kisi.Durum)</span></td>
+              <td>@GorevEtiketleri.Zaman(kisi.BitirmeZamani)</td>
+              <td>
+                @if (kisi.Durum == TaskItemStatus.Completed && Model.Durum != TaskItemStatus.Completed)
+                {
+                  <form asp-action="KisiyiGeriGonder" asp-route-id="@Model.Id" method="post"
+                        onsubmit="return confirm('Bu kişinin payı geri gönderilsin mi?');">
+                    <input type="hidden" name="calisanId" value="@kisi.CalisanId" />
+                    <button type="submit" class="buton buton-ikincil buton-kucuk"><i class="bi bi-arrow-return-left"></i> Geri gönder</button>
+                  </form>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

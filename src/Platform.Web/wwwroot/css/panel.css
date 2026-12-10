@@ -141,3 +141,8 @@ body.menu-kapali .icerik-alani { margin-left: 0; }
   .arama { display: none; }
   .marka { width: auto; }
 }
+
+/* Kullanıcı menüsündeki çıkış formu bağlantı gibi görünsün */
+.kullanici-menu form { margin: 0; }
+.kullanici-menu button { display: block; width: 100%; text-align: left; padding: 8px 16px; background: none; border: none; font: inherit; font-size: 14px; color: var(--text); cursor: pointer; }
+.kullanici-menu button:hover { background: var(--sayfa-bg); }

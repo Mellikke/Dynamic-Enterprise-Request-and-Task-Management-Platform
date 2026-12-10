@@ -32,7 +32,7 @@ public class DepartmanYoneticiViewModel
     [BindNever, ValidateNever]
     public string? MevcutYoneticiAdi { get; set; }
 
-    // Uygun adaylar: bu departmanda, aktif, Yönetici rolünde ve başka bir departmanı yönetmeyen personel.
+    // Uygun adaylar: bu departmanda, aktif, admin olmayan ve başka bir departmanı yönetmeyen personel.
     [BindNever, ValidateNever]
     public List<SelectListItem> Adaylar { get; set; } = new();
 }

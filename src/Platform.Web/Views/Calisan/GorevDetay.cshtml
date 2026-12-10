@@ -1,0 +1,92 @@
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model GorevSatiri
+@{
+    ViewData["Title"] = "Görev Detayı";
+    var calisanId = (int)ViewData["CalisanId"]!;
+    var payim = Model.Kisiler.FirstOrDefault(k => k.CalisanId == calisanId);
+    var islemVerisi = new ViewDataDictionary(ViewData) { ["CalisanId"] = calisanId, ["Donus"] = "detay" };
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<div class="sayfa-ust">
+  <a class="tablo-link" asp-action="Index"><i class="bi bi-arrow-left"></i> Görevlerime dön</a>
+  <partial name="_GorevIslemleri" model="Model" view-data="islemVerisi" />
+</div>
+
+@if (TempData["Basari"] is string basari)
+{
+  <div class="uyari uyari-basari">@basari</div>
+}
+@if (TempData["Hata"] is string hata)
+{
+  <div class="uyari uyari-hata">@hata</div>
+}
+
+<section class="panel-kutu">
+  <h2>@Model.Baslik</h2>
+  <p>
+    <span class="rozet @GorevEtiketleri.DurumRozeti(Model.Durum)">@GorevEtiketleri.Durum(Model.Durum)</span>
+    <span class="rozet @GorevEtiketleri.OncelikRozeti(Model.Oncelik)">Öncelik: @GorevEtiketleri.Oncelik(Model.Oncelik)</span>
+    @if (Model.Gecikmis)
+    {
+      <span class="rozet rozet-gecikmis">Gecikti</span>
+    }
+  </p>
+
+  @if (payim is not null)
+  {
+    <div class="pay-kutusu detay-pay">
+      <i class="bi bi-person-check"></i>
+      <strong>Sizin payınız:</strong>
+      @(string.IsNullOrWhiteSpace(payim.Pay) ? "Görevin tamamından siz sorumlusunuz." : payim.Pay)
+      <div class="gorev-aciklama">
+        Durumunuz: <span class="rozet @GorevEtiketleri.KisiDurumRozeti(payim.Durum)">@GorevEtiketleri.KisiDurumu(payim.Durum)</span>
+        @if (payim.BitirmeZamani is not null)
+        {
+          <span> · Bitirme: @GorevEtiketleri.Zaman(payim.BitirmeZamani)</span>
+        }
+      </div>
+    </div>
+  }
+
+  <dl class="bilgi-liste">
+    <div class="bilgi-genis"><dt>Açıklama</dt><dd>@(string.IsNullOrWhiteSpace(Model.Aciklama) ? "—" : Model.Aciklama)</dd></div>
+    <div><dt>Görevi veren</dt><dd>@Model.OlusturanAdi</dd></div>
+    <div><dt>Departman</dt><dd>@(Model.DepartmanAdi ?? "—")</dd></div>
+    <div><dt>Başlangıç</dt><dd>@GorevEtiketleri.Tarih(Model.BaslangicTarihi)</dd></div>
+    <div><dt>Bitiş</dt><dd class="@(Model.Gecikmis ? "gecikmis" : null)">@GorevEtiketleri.Tarih(Model.BitisTarihi)</dd></div>
+    <div><dt>Oluşturulma</dt><dd>@GorevEtiketleri.Zaman(Model.OlusturmaTarihi)</dd></div>
+    <div><dt>Tamamlanma (onay)</dt><dd>@GorevEtiketleri.Zaman(Model.TamamlanmaTarihi)</dd></div>
+  </dl>
+</section>
+
+<section class="panel-kutu">
+  <h2>Ekip ve paylar <span class="soluk" style="font-size:14px;font-weight:400;">(@Model.BitirenSayisi / @Model.Kisiler.Count kişi bitirdi)</span></h2>
+  <div class="tablo-sarici">
+    <table class="tablo">
+      <thead>
+        <tr>
+          <th>Kişi</th>
+          <th>Payı</th>
+          <th>Durumu</th>
+          <th>Bitirme</th>
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var kisi in Model.Kisiler)
+        {
+          var benim = kisi.CalisanId == calisanId;
+          <tr class="@(benim ? "benim-satirim" : null)">
+            <td>@kisi.AdSoyad @if (benim) { <span class="soluk">(siz)</span> }</td>
+            <td>@(string.IsNullOrWhiteSpace(kisi.Pay) ? "Görevin tamamı" : kisi.Pay)</td>
+            <td><span class="rozet @GorevEtiketleri.KisiDurumRozeti(kisi.Durum)">@GorevEtiketleri.KisiDurumu(kisi.Durum)</span></td>
+            <td>@GorevEtiketleri.Zaman(kisi.BitirmeZamani)</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

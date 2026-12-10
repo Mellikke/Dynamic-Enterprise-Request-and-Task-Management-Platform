@@ -1,0 +1,93 @@
+@using Platform.Web.Models.ViewModels
+@model YoneticiPanelViewModel
+@{
+    ViewData["Title"] = "Yönetici Paneli";
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<p class="sayfa-aciklama"><strong>@Model.DepartmanAdi</strong> departmanının görev özeti.</p>
+
+@if (Model.OnayBekleyen > 0)
+{
+  <div class="onay-kutusu">
+    <span><i class="bi bi-hourglass-top"></i> Onayınızı bekleyen <strong>@Model.OnayBekleyen</strong> görev var.</span>
+    <a class="buton buton-birincil buton-kucuk" asp-action="Gorevler" asp-route-durum="AwaitingApproval">Onay bekleyenleri gör</a>
+  </div>
+}
+
+<div class="kartlar">
+  <a class="ozet-kart" asp-action="Calisanlarim">
+    <div class="ozet-ikon"><i class="bi bi-people"></i></div>
+    <div><div class="ozet-sayi">@Model.CalisanSayisi</div><div class="ozet-etiket">Çalışan</div></div>
+  </a>
+  <a class="ozet-kart" asp-action="Gorevler" asp-route-durum="Pending">
+    <div class="ozet-ikon ikon-bekliyor"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="ozet-sayi">@Model.Bekleyen</div><div class="ozet-etiket">Bekleyen</div></div>
+  </a>
+  <a class="ozet-kart" asp-action="Gorevler" asp-route-durum="InProgress">
+    <div class="ozet-ikon"><i class="bi bi-arrow-repeat"></i></div>
+    <div><div class="ozet-sayi">@Model.DevamEden</div><div class="ozet-etiket">Devam Eden</div></div>
+  </a>
+  <a class="ozet-kart" asp-action="Gorevler" asp-route-durum="AwaitingApproval">
+    <div class="ozet-ikon ikon-onay"><i class="bi bi-hourglass-top"></i></div>
+    <div><div class="ozet-sayi">@Model.OnayBekleyen</div><div class="ozet-etiket">Onay Bekleyen</div></div>
+  </a>
+  <a class="ozet-kart" asp-action="Gorevler" asp-route-durum="Completed">
+    <div class="ozet-ikon ikon-tamam"><i class="bi bi-check2-circle"></i></div>
+    <div><div class="ozet-sayi">@Model.Tamamlanan</div><div class="ozet-etiket">Tamamlanan</div></div>
+  </a>
+  <a class="ozet-kart" asp-action="Gorevler" asp-route-geciken="true">
+    <div class="ozet-ikon ikon-uyari"><i class="bi bi-exclamation-triangle"></i></div>
+    <div><div class="ozet-sayi">@Model.Geciken</div><div class="ozet-etiket">Geciken</div></div>
+  </a>
+</div>
+
+<div class="iki-kolon">
+  <section class="panel-kutu">
+    <h2>Yaklaşan görevler</h2>
+    @if (Model.YaklasanGorevler.Count == 0)
+    {
+      <div class="bos-durum">
+        <i class="bi bi-clipboard-check"></i>
+        Açık görev yok.
+      </div>
+    }
+    else
+    {
+      <div class="tablo-sarici">
+        <table class="tablo">
+          <thead>
+            <tr>
+              <th>Görev</th>
+              <th>Atananlar</th>
+              <th>Durum</th>
+              <th>Bitiş</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var gorev in Model.YaklasanGorevler)
+            {
+              <tr>
+                <td><a class="tablo-link" asp-action="GorevDetay" asp-route-id="@gorev.Id">@gorev.Baslik</a></td>
+                <td>@string.Join(", ", gorev.Atananlar)</td>
+                <td><span class="rozet @GorevEtiketleri.DurumRozeti(gorev.Durum)">@GorevEtiketleri.Durum(gorev.Durum)</span></td>
+                <td class="@(gorev.Gecikmis ? "gecikmis" : null)">@GorevEtiketleri.Tarih(gorev.BitisTarihi)</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <section class="panel-kutu">
+    <h2>Hızlı işlemler</h2>
+    <div class="hizli-linkler">
+      <a class="buton buton-birincil" asp-action="GorevEkle"><i class="bi bi-plus-lg"></i> Yeni Görev</a>
+      <a class="buton buton-ikincil" asp-action="Gorevler"><i class="bi bi-list-check"></i> Tüm Görevler</a>
+      <a class="buton buton-ikincil" asp-action="Calisanlarim"><i class="bi bi-people"></i> Çalışanlarım</a>
+    </div>
+  </section>
+</div>

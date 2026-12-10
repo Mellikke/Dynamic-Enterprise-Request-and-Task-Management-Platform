@@ -1,0 +1,48 @@
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model GorevSatiri
+@*
+  Çalışanın görev üzerindeki işlem butonları (Başla / Payımı bitirdim / Geri al).
+  Liste ve detay sayfası ortak kullanır. ViewData["CalisanId"] giriş yapan çalışan,
+  ViewData["Donus"] = "detay" ise işlemden sonra detay sayfasına dönülür.
+*@
+@{
+    var calisanId = (int)ViewData["CalisanId"]!;
+    var donus = ViewData["Donus"] as string;
+    var payim = Model.Kisiler.FirstOrDefault(k => k.CalisanId == calisanId);
+    var gorev = Model;
+}
+<div class="satir-butonlar">
+  @if (gorev.Durum == TaskItemStatus.Completed)
+  {
+    <span class="onay-bekliyor-yazi" style="color:#166534;"><i class="bi bi-patch-check"></i> Onaylandı</span>
+  }
+  else if (payim is not null && payim.Durum == TaskItemStatus.Completed)
+  {
+    <span class="onay-bekliyor-yazi">
+      <i class="bi bi-hourglass-top"></i>
+      @(gorev.Durum == TaskItemStatus.AwaitingApproval ? "Yönetici onayı bekleniyor" : "Payınızı bitirdiniz, diğerleri bekleniyor")
+    </span>
+    <form asp-action="DurumGuncelle" asp-route-id="@gorev.Id" method="post">
+      <input type="hidden" name="donus" value="@donus" />
+      <input type="hidden" name="durum" value="InProgress" />
+      <button type="submit" class="buton buton-ikincil buton-kucuk"><i class="bi bi-arrow-counterclockwise"></i> Geri al</button>
+    </form>
+  }
+  else if (payim is not null)
+  {
+    if (payim.Durum == TaskItemStatus.Pending)
+    {
+      <form asp-action="DurumGuncelle" asp-route-id="@gorev.Id" method="post">
+        <input type="hidden" name="donus" value="@donus" />
+        <input type="hidden" name="durum" value="InProgress" />
+        <button type="submit" class="buton buton-birincil buton-kucuk"><i class="bi bi-play-fill"></i> Başla</button>
+      </form>
+    }
+    <form asp-action="DurumGuncelle" asp-route-id="@gorev.Id" method="post">
+      <input type="hidden" name="donus" value="@donus" />
+      <input type="hidden" name="durum" value="Completed" />
+      <button type="submit" class="buton buton-basari buton-kucuk"><i class="bi bi-send-check"></i> @(gorev.Kisiler.Count > 1 ? "Payımı bitirdim" : "Tamamladım, onaya gönder")</button>
+    </form>
+  }
+</div>

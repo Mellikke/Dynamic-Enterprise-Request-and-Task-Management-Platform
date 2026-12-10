@@ -28,6 +28,11 @@ public class AppDbContext : DbContext
                 .WithMany()
                 .HasForeignKey(department => department.ManagerId)
                 .OnDelete(DeleteBehavior.NoAction);
+
+            // Bir yönetici yalnızca bir departmanı yönetebilir (yöneticisi olmayan departmanlar hariç).
+            entity.HasIndex(department => department.ManagerId)
+                .IsUnique()
+                .HasFilter("[ManagerId] IS NOT NULL");
         });
 
         modelBuilder.Entity<Employee>(entity =>
@@ -81,6 +86,16 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<TaskItem>(entity =>
         {
+            // Görev ya bir departmana ya da bir gruba bağlı olmalı; ikisi birden boş olamaz.
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Tasks_DepartmentOrGroup",
+                "[DepartmentId] IS NOT NULL OR [GroupId] IS NOT NULL"));
+
+            entity.HasOne(task => task.Department)
+                .WithMany(department => department.Tasks)
+                .HasForeignKey(task => task.DepartmentId)
+                .OnDelete(DeleteBehavior.NoAction);
+
             entity.HasOne(task => task.Group)
                 .WithMany(group => group.Tasks)
                 .HasForeignKey(task => task.GroupId)

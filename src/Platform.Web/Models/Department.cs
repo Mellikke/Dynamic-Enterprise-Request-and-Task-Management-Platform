@@ -19,4 +19,8 @@ public class Department
     // Bu departmanda çalışanlar.
     [InverseProperty(nameof(Employee.Department))]
     public ICollection<Employee> Employees { get; set; } = new List<Employee>();
+
+    // Yöneticinin bu departman için oluşturduğu görevler.
+    [InverseProperty(nameof(TaskItem.Department))]
+    public ICollection<TaskItem> Tasks { get; set; } = new List<TaskItem>();
 }

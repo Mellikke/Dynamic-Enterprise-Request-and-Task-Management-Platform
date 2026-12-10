@@ -82,3 +82,11 @@
   .bilgi-liste { grid-template-columns: 1fr; }
 }
 .validation-summary-valid { display: none; }
+
+/* Personeller: departman filtresi ve gruplu tablo */
+.filtre-cubugu { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.filtre-cubugu label { font-size: 13px; font-weight: 600; color: var(--text); }
+.filtre-cubugu select { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--text); background: var(--beyaz); min-width: 220px; }
+.filtre-cubugu select:focus { outline: none; border-color: var(--lacivert-acik); box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12); }
+.filtre-cubugu .filtre-sayac { margin-left: auto; font-size: 13px; }
+.tablo .grup-baslik td { background: var(--sayfa-bg); font-weight: 600; color: var(--lacivert); font-size: 13px; padding: 8px; }

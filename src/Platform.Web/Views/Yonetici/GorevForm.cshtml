@@ -1,0 +1,133 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model GorevFormViewModel
+@{
+    ViewData["Title"] = Model.YeniGorev ? "Yeni Görev" : "Görevi Düzenle";
+    var hedefAction = Model.YeniGorev ? "GorevEkle" : "GorevDuzenle";
+
+    var oncelikler = Enum.GetValues<TaskPriority>()
+        .Select(o => new SelectListItem(GorevEtiketleri.Oncelik(o), o.ToString()))
+        .ToList();
+    var durumlar = GorevEtiketleri.SiraliDurumlar
+        .Select(d => new SelectListItem(GorevEtiketleri.Durum(d), d.ToString()))
+        .ToList();
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<p class="sayfa-aciklama">
+  <strong>@Model.DepartmanAdi</strong> departmanındaki çalışanlara görev @(Model.YeniGorev ? "ver" : "düzenle").
+  Sadece kendi departmanınızdaki çalışanları seçebilirsiniz.
+</p>
+
+<section class="panel-kutu form-kutu form-kutu-genis">
+  <form asp-action="@hedefAction" asp-route-id="@Model.Id" method="post">
+    <div asp-validation-summary="ModelOnly" class="uyari uyari-hata"></div>
+
+    <div class="form-alan">
+      <label asp-for="Baslik"></label>
+      <input asp-for="Baslik" placeholder="Örn. Aylık raporu hazırla" autocomplete="off" autofocus />
+      <span asp-validation-for="Baslik" class="alan-hata"></span>
+    </div>
+
+    <div class="form-alan">
+      <label asp-for="Aciklama"></label>
+      <textarea asp-for="Aciklama" rows="4" placeholder="Görevin genel tanımı (isteğe bağlı)"></textarea>
+      <span asp-validation-for="Aciklama" class="alan-hata"></span>
+    </div>
+
+    <div class="form-satir">
+      <div class="form-alan">
+        <label asp-for="Oncelik"></label>
+        <select asp-for="Oncelik" asp-items="oncelikler"></select>
+        <span asp-validation-for="Oncelik" class="alan-hata"></span>
+      </div>
+
+      @if (!Model.YeniGorev)
+      {
+        <div class="form-alan">
+          <label asp-for="Durum"></label>
+          <select asp-for="Durum" asp-items="durumlar"></select>
+          <span asp-validation-for="Durum" class="alan-hata"></span>
+        </div>
+      }
+    </div>
+
+    <div class="form-satir">
+      <div class="form-alan">
+        <label asp-for="BaslangicTarihi"></label>
+        <input asp-for="BaslangicTarihi" type="date" />
+        <span asp-validation-for="BaslangicTarihi" class="alan-hata"></span>
+      </div>
+      <div class="form-alan">
+        <label asp-for="BitisTarihi"></label>
+        <input asp-for="BitisTarihi" type="date" />
+        <span asp-validation-for="BitisTarihi" class="alan-hata"></span>
+      </div>
+    </div>
+
+    <div class="form-alan">
+      <label>Atanacak çalışanlar</label>
+      <p class="alan-ipucu">Kişileri seçin. İsterseniz her kişinin altına o kişinin yapacağı kısmı yazarak görevi bölüştürün; boş bırakılan kişi görevin tamamından sorumlu olur.</p>
+      @if (Model.Calisanlar.Count == 0)
+      {
+        <div class="uyari uyari-dikkat">Departmanınızda aktif çalışan yok. Önce admin'in departmanınıza çalışan eklemesi gerekiyor.</div>
+      }
+      else
+      {
+        <div class="secim-listesi secim-listesi-uzun">
+          @foreach (var calisan in Model.Calisanlar)
+          {
+            var secili = Model.AtananIdler.Contains(calisan.Id);
+            Model.KisiGorevleri.TryGetValue(calisan.Id, out var pay);
+            <div class="kisi-secim @(secili ? "secili" : null)">
+              <label class="secim-satir">
+                <input type="checkbox" name="AtananIdler" value="@calisan.Id" checked="@secili" data-kisi-secim />
+                <span>@calisan.AdSoyad</span>
+                <span class="soluk">
+                  @calisan.Eposta
+                  @if (calisan.DepartmanDisi)
+                  {
+                    <span class="rozet rozet-pasif">Departman dışı</span>
+                  }
+                </span>
+              </label>
+              <div class="kisi-pay">
+                <textarea name="KisiGorevleri[@calisan.Id]" rows="2" maxlength="1000"
+                          placeholder="@calisan.AdSoyad bu görevde ne yapacak? (isteğe bağlı)">@pay</textarea>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      <span asp-validation-for="AtananIdler" class="alan-hata"></span>
+    </div>
+
+    <div class="form-butonlar">
+      <button type="submit" class="buton buton-birincil"><i class="bi bi-check-lg"></i> @(Model.YeniGorev ? "Görevi Oluştur" : "Değişiklikleri Kaydet")</button>
+      @if (Model.YeniGorev)
+      {
+        <a class="buton buton-ikincil" asp-action="Gorevler">Vazgeç</a>
+      }
+      else
+      {
+        <a class="buton buton-ikincil" asp-action="GorevDetay" asp-route-id="@Model.Id">Vazgeç</a>
+      }
+    </div>
+  </form>
+</section>
+
+@section Scripts {
+  <script>
+    // Kişi seçilince altında "bu kişinin payı" alanı açılır.
+    document.querySelectorAll("[data-kisi-secim]").forEach(function (kutu) {
+      kutu.addEventListener("change", function () {
+        const satir = kutu.closest(".kisi-secim");
+        satir.classList.toggle("secili", kutu.checked);
+        if (kutu.checked) satir.querySelector("textarea").focus();
+      });
+    });
+  </script>
+}

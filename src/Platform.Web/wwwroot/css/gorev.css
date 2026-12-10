@@ -1,0 +1,82 @@
+/* Görev modülü sayfaları (yönetici ve çalışan). admin.css'ten sonra yüklenir. */
+
+/* Özet kartları */
+.kartlar { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.ozet-kart { background: var(--beyaz); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; align-items: center; gap: 14px; text-decoration: none; color: inherit; }
+a.ozet-kart:hover { border-color: var(--lacivert-acik); }
+.ozet-ikon { width: 44px; height: 44px; border-radius: 10px; background: #e8edf8; color: var(--lacivert-acik); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+.ozet-ikon.ikon-uyari { background: #fee2e2; color: #b91c1c; }
+.ozet-ikon.ikon-tamam { background: #dcfce7; color: #166534; }
+.ozet-ikon.ikon-bekliyor { background: #fef3c7; color: #92400e; }
+.ozet-sayi { font-size: 24px; font-weight: 700; color: var(--lacivert); }
+.ozet-etiket { font-size: 13px; color: var(--muted); }
+
+/* Durum ve öncelik rozetleri */
+.rozet-bekliyor { background: #fef3c7; color: #92400e; }
+.rozet-devam { background: #dbeafe; color: #1e3a8a; }
+.rozet-tamam { background: #dcfce7; color: #166534; }
+.rozet-onay { background: #ede9fe; color: #5b21b6; }
+.ozet-ikon.ikon-onay { background: #ede9fe; color: #5b21b6; }
+.onay-kutusu { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; color: #4c1d95; }
+.onay-bekliyor-yazi { font-size: 12px; color: #5b21b6; }
+
+/* Görev formunda kişi seçimi + kişiye özel pay */
+.secim-listesi-uzun { max-height: 480px; }
+.kisi-secim { border-bottom: 1px solid var(--border); }
+.kisi-secim:last-child { border-bottom: none; }
+.kisi-secim .secim-satir { border-bottom: none; }
+.kisi-pay { display: none; padding: 0 12px 10px 36px; }
+.kisi-secim.secili .kisi-pay { display: block; }
+.kisi-secim.secili { background: #f8fafc; }
+.kisi-pay textarea { width: 100%; font-size: 13px; }
+.pay-kutusu { margin-top: 6px; padding: 6px 10px; background: #eff6ff; border-left: 3px solid #3b82f6; border-radius: 4px; font-size: 13px; color: #1e3a8a; }
+.rozet-oncelik-dusuk { background: var(--sayfa-bg); color: var(--muted); border: 1px solid var(--border); }
+.rozet-oncelik-orta { background: #e0e7ff; color: #3730a3; }
+.rozet-oncelik-yuksek { background: #fee2e2; color: #991b1b; }
+.rozet-gecikmis { background: #dc2626; color: var(--beyaz); }
+
+.gecikmis { color: #dc2626; font-weight: 600; }
+.gorev-aciklama { font-size: 12px; color: var(--muted); margin-top: 3px; max-width: 460px; }
+
+/* Filtreler */
+.filtre { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 16px; }
+.filtre .form-alan { margin-bottom: 0; min-width: 180px; }
+.sekmeler { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.sekme { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--beyaz); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
+.sekme:hover { background: var(--sayfa-bg); }
+.sekme.aktif { background: var(--lacivert-acik); border-color: var(--lacivert-acik); color: var(--beyaz); }
+
+/* Form ek alanları */
+.form-alan textarea { width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--text); background: var(--beyaz); resize: vertical; min-height: 96px; }
+.form-alan textarea:focus { outline: none; border-color: var(--lacivert-acik); box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12); }
+.secim-listesi { border: 1px solid var(--border); border-radius: 8px; max-height: 280px; overflow-y: auto; background: var(--beyaz); }
+.secim-satir { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 14px; font-weight: 400; margin: 0; }
+.secim-satir:last-child { border-bottom: none; }
+.secim-satir:hover { background: var(--sayfa-bg); }
+.secim-satir input { width: auto; margin: 0; }
+.secim-satir .soluk { margin-left: auto; font-size: 12px; }
+
+/* Butonlar */
+.satir-butonlar { display: flex; flex-wrap: wrap; gap: 6px; }
+.satir-butonlar form { margin: 0; }
+.buton-kucuk { padding: 5px 10px; font-size: 12px; }
+.buton-tehlike { background: #dc2626; color: var(--beyaz); }
+.buton-tehlike:hover { background: #b91c1c; }
+.buton-basari { background: #16a34a; color: var(--beyaz); }
+.buton-basari:hover { background: #15803d; }
+
+.iki-kolon { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.hizli-linkler { display: flex; flex-direction: column; gap: 8px; }
+.hizli-linkler .buton { justify-content: flex-start; }
+
+@media (max-width: 900px) {
+  .iki-kolon { grid-template-columns: 1fr; }
+}
+
+/* Çalışan görev listesi: tıklanabilir satır ve detay sayfası */
+.tiklanabilir-satir { cursor: pointer; }
+.tiklanabilir-satir:hover td { background: #f8fafc; }
+.gorev-baslik-link { color: var(--text); text-decoration: none; }
+.gorev-baslik-link:hover { color: var(--lacivert-acik); text-decoration: underline; }
+.detay-pay { margin: 0 0 20px; padding: 12px 14px; font-size: 14px; }
+.benim-satirim td { background: #eff6ff; }

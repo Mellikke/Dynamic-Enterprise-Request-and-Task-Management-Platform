@@ -15,10 +15,10 @@
   <p>Sistem yönetimi paneline erişmek için giriş yapın</p>
 </div>
 
-<form id="adminFormu" method="post" novalidate>
+<form id="adminFormu" asp-controller="Home" asp-action="yoneticiGiris" method="post" novalidate>
   <div class="alan">
     <label for="eposta">E-posta</label>
-    <input type="email" id="eposta" name="Email" placeholder="admin@sirket.com" autocomplete="username">
+    <input type="email" id="eposta" name="Email" value="@ViewBag.Eposta" placeholder="ad.soyad@sirket.com" autocomplete="username">
   </div>
 
   <div class="alan">
@@ -30,7 +30,7 @@
     <label><input type="checkbox" id="hatirla" name="RememberMe" value="true"> Beni unutma</label>
   </div>
 
-  <p class="hata" id="hata"></p>
+  <p class="hata @(ViewBag.Hata != null ? "goster" : null)" id="hata">@ViewBag.Hata</p>
 
   <button type="submit" class="giris-btn" id="girisBtn">Giriş Yap</button>
 </form>
@@ -58,10 +58,6 @@
 
       hata.classList.remove("goster");
 
-      // Controller'da [HttpPost] AdminGiris yazılınca bu 3 satırı silin.
-      e.preventDefault();
-      alert("Admin girişi formu hazır. Sunucu doğrulaması henüz bağlanmadı.");
-      return;
 
       btn.disabled = true;
       btn.textContent = "Giriş yapılıyor...";

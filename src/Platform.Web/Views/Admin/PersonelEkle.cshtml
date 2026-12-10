@@ -7,7 +7,7 @@
 
 <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 
-<p class="sayfa-aciklama">Yeni bir personel ekle. Bu ekrandan sadece Çalışan veya Yönetici rolü atanabilir.</p>
+<p class="sayfa-aciklama">Yeni bir personel ekle. Bu ekrandan sadece Çalışan veya Yönetici rolü atanabilir. Yönetici seçilen kişi, seçilen departmanın yöneticisi olarak da kaydedilir (departmanın önceki yöneticisi varsa Çalışan rolüne döner).</p>
 
 @if (!kayitAcik)
 {

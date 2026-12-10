@@ -50,7 +50,10 @@
           {
             <tr>
               <td>@departman.Ad</td>
-              <td class="sayi">@departman.PersonelSayisi</td>
+              <td class="sayi">
+                <a class="tablo-link" asp-controller="Admin" asp-action="Personeller" asp-route-departman="@departman.Id"
+                   title="Bu departmandaki personeli göster">@departman.PersonelSayisi</a>
+              </td>
               <td>
                 @if (departman.YoneticiAdi is null)
                 {

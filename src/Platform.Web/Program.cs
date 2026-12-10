@@ -19,7 +19,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.LoginPath = "/Home/adminGiris";   // Giriş yapmamış biri korumalı sayfaya girerse buraya gönderilir
+        options.LoginPath = "/";        // Giriş yapmamış biri korumalı sayfaya girerse rol seçim ekranına gönderilir
+        options.AccessDeniedPath = "/"; // Yetkisi olmayan biri girerse 404 yerine rol seçim ekranına döner
     });
 
 // Şifreleri hash'lemek / doğrulamak için (ASP.NET Core içinde hazır gelir, ek paket gerekmez)

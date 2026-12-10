@@ -5,15 +5,23 @@ using Platform.Web.Models.Enums;
 namespace Platform.Web.Models;
 
 /// <summary>
-/// Bir gruptaki görev. Sınıfın adı .NET'in kendi Task sınıfıyla karışmasın diye
-/// TaskItem; veritabanındaki tablo adı ise Tasks.
+/// Bir görev. Görev ya bir departmana (yöneticinin atadığı görev) ya da bir gruba
+/// (çalışanların kendi aralarındaki görev) bağlıdır; ikisinden en az biri dolu olmalıdır.
+/// Sınıfın adı .NET'in kendi Task sınıfıyla karışmasın diye TaskItem; veritabanındaki tablo adı ise Tasks.
 /// </summary>
 [Table("Tasks")]
 public class TaskItem
 {
     public int Id { get; set; }
 
-    public int GroupId { get; set; }
+    // Yöneticinin departmanı için oluşturduğu görevlerde dolu olur.
+    public int? DepartmentId { get; set; }
+
+    [ForeignKey(nameof(DepartmentId))]
+    public Department? Department { get; set; }
+
+    // Çalışanların kendi kurduğu gruplardaki görevlerde dolu olur (ileride kullanılacak).
+    public int? GroupId { get; set; }
 
     [ForeignKey(nameof(GroupId))]
     public TaskGroup? Group { get; set; }

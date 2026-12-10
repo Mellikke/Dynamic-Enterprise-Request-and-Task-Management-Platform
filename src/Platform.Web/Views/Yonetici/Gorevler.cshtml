@@ -1,0 +1,133 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@using Platform.Web.Models.Enums
+@using Platform.Web.Models.ViewModels
+@model GorevListeViewModel
+@{
+    ViewData["Title"] = "Görevler";
+
+    var durumSecenekleri = new List<SelectListItem> { new("Tümü", "") };
+    foreach (var durum in GorevEtiketleri.SiraliDurumlar)
+    {
+        durumSecenekleri.Add(new(GorevEtiketleri.Durum(durum), durum.ToString(), Model.DurumFiltresi == durum));
+    }
+
+    var calisanSecenekleri = new List<SelectListItem> { new("Tümü", "") };
+    foreach (var calisan in Model.Calisanlar)
+    {
+        calisanSecenekleri.Add(new(calisan.AdSoyad, calisan.Id.ToString(), Model.CalisanFiltresi == calisan.Id));
+    }
+
+    var filtreVar = Model.DurumFiltresi.HasValue || Model.CalisanFiltresi.HasValue || Model.SadeceGeciken;
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/gorev.css" asp-append-version="true" />
+
+<div class="sayfa-ust">
+  <p class="sayfa-aciklama"><strong>@Model.DepartmanAdi</strong> departmanına verilen görevler.</p>
+  <a class="buton buton-birincil" asp-action="GorevEkle"><i class="bi bi-plus-lg"></i> Yeni Görev</a>
+</div>
+
+@if (TempData["Basari"] is string basari)
+{
+  <div class="uyari uyari-basari">@basari</div>
+}
+@if (TempData["Hata"] is string hata)
+{
+  <div class="uyari uyari-hata">@hata</div>
+}
+
+<section class="panel-kutu">
+  <form class="filtre" asp-action="Gorevler" method="get">
+    <div class="form-alan">
+      <label for="durum">Durum</label>
+      <select id="durum" name="durum" asp-items="durumSecenekleri"></select>
+    </div>
+    <div class="form-alan">
+      <label for="calisanId">Çalışan</label>
+      <select id="calisanId" name="calisanId" asp-items="calisanSecenekleri"></select>
+    </div>
+    <label class="secim-satir" style="border:none;padding:9px 0;">
+      <input type="checkbox" name="geciken" value="true" checked="@Model.SadeceGeciken" />
+      Sadece gecikenler
+    </label>
+    <button type="submit" class="buton buton-birincil"><i class="bi bi-funnel"></i> Filtrele</button>
+    @if (filtreVar)
+    {
+      <a class="buton buton-ikincil" asp-action="Gorevler">Temizle</a>
+    }
+  </form>
+
+  @if (Model.Gorevler.Count == 0)
+  {
+    <div class="bos-durum">
+      <i class="bi bi-clipboard"></i>
+      @(filtreVar ? "Bu filtreye uyan görev yok." : "Henüz görev oluşturulmadı.")
+    </div>
+  }
+  else
+  {
+    <div class="tablo-sarici">
+      <table class="tablo">
+        <thead>
+          <tr>
+            <th>Görev</th>
+            <th>Atananlar</th>
+            <th>Öncelik</th>
+            <th>Durum</th>
+            <th>Bitiş</th>
+            <th>İşlemler</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var gorev in Model.Gorevler)
+          {
+            <tr>
+              <td>
+                <a class="tablo-link" asp-action="GorevDetay" asp-route-id="@gorev.Id">@gorev.Baslik</a>
+                @if (!string.IsNullOrWhiteSpace(gorev.Aciklama))
+                {
+                  <div class="gorev-aciklama">@(gorev.Aciklama.Length > 90 ? gorev.Aciklama[..90] + "…" : gorev.Aciklama)</div>
+                }
+              </td>
+              <td>
+                @(gorev.Atananlar.Count == 0 ? "—" : string.Join(", ", gorev.Atananlar))
+                @if (gorev.Kisiler.Count > 1 && gorev.Durum != TaskItemStatus.Completed)
+                {
+                  <div class="gorev-aciklama">@gorev.BitirenSayisi / @gorev.Kisiler.Count kişi bitirdi</div>
+                }
+              </td>
+              <td><span class="rozet @GorevEtiketleri.OncelikRozeti(gorev.Oncelik)">@GorevEtiketleri.Oncelik(gorev.Oncelik)</span></td>
+              <td>
+                <span class="rozet @GorevEtiketleri.DurumRozeti(gorev.Durum)">@GorevEtiketleri.Durum(gorev.Durum)</span>
+                @if (gorev.Gecikmis)
+                {
+                  <span class="rozet rozet-gecikmis">Gecikti</span>
+                }
+              </td>
+              <td class="@(gorev.Gecikmis ? "gecikmis" : null)">@GorevEtiketleri.Tarih(gorev.BitisTarihi)</td>
+              <td>
+                <div class="satir-butonlar">
+                  @if (gorev.Durum == TaskItemStatus.AwaitingApproval)
+                  {
+                    <form asp-action="GorevOnayla" asp-route-id="@gorev.Id" method="post">
+                      <input type="hidden" name="donus" value="liste" />
+                      <button type="submit" class="buton buton-basari buton-kucuk"><i class="bi bi-check-lg"></i> Onayla</button>
+                    </form>
+                    <form asp-action="GorevGeriGonder" asp-route-id="@gorev.Id" method="post"
+                          onsubmit="return confirm('Görev çalışana geri gönderilsin mi? Durumu tekrar Devam Ediyor olacak.');">
+                      <input type="hidden" name="donus" value="liste" />
+                      <button type="submit" class="buton buton-ikincil buton-kucuk"><i class="bi bi-arrow-return-left"></i> Geri gönder</button>
+                    </form>
+                  }
+                  <a class="tablo-link" asp-action="GorevDetay" asp-route-id="@gorev.Id"><i class="bi bi-eye"></i> Detay</a>
+                  <a class="tablo-link" asp-action="GorevDuzenle" asp-route-id="@gorev.Id"><i class="bi bi-pencil"></i> Düzenle</a>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

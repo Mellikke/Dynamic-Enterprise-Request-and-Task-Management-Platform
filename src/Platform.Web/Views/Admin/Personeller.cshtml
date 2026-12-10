@@ -1,4 +1,5 @@
-@model List<Platform.Web.Models.ViewModels.PersonelListeViewModel>
+@using Platform.Web.Models.ViewModels
+@model Platform.Web.Models.ViewModels.PersonellerSayfaViewModel
 @{
     ViewData["Title"] = "Çalışanlar";
 }
@@ -11,6 +12,25 @@
     <i class="bi bi-person-plus"></i> Yeni Personel
   </a>
 </div>
+
+<form class="filtre-cubugu" method="get" asp-controller="Admin" asp-action="Personeller">
+  <label for="departman">Departman</label>
+  <select id="departman" name="departman" onchange="this.form.submit()">
+    <option value="">Tüm departmanlar</option>
+    @foreach (var secenek in Model.Departmanlar)
+    {
+      <option value="@secenek.Value" selected="@secenek.Selected">@secenek.Text</option>
+    }
+    <option value="@PersonellerSayfaViewModel.DepartmansizFiltre"
+            selected="@(Model.SeciliDepartmanId == PersonellerSayfaViewModel.DepartmansizFiltre)">Departmanı atanmamış</option>
+  </select>
+  <noscript><button type="submit" class="buton buton-ikincil">Filtrele</button></noscript>
+  @if (Model.SeciliDepartmanId is not null)
+  {
+    <a class="tablo-link" asp-controller="Admin" asp-action="Personeller"><i class="bi bi-x-lg"></i> Filtreyi kaldır</a>
+  }
+  <span class="soluk filtre-sayac">@Model.Personeller.Count personel</span>
+</form>
 
 @if (TempData["Basari"] is string basari)
 {
@@ -26,11 +46,18 @@
 }
 
 <section class="panel-kutu">
-  @if (Model.Count == 0)
+  @if (Model.Personeller.Count == 0)
   {
     <div class="bos-durum">
       <i class="bi bi-person-badge"></i>
-      Henüz personel eklenmemiş.
+      @if (Model.SeciliDepartmanId is null)
+      {
+        @:Henüz personel eklenmemiş.
+      }
+      else
+      {
+        @:@Model.SeciliDepartmanAdi için personel bulunamadı.
+      }
     </div>
   }
   else
@@ -49,8 +76,27 @@
           </tr>
         </thead>
         <tbody>
-          @foreach (var personel in Model)
+          @{
+            // Filtre yokken liste departmana göre gruplanır; her yeni departmanda bir başlık satırı çıkar.
+            var gruplu = Model.SeciliDepartmanId is null;
+            var ilkSatir = true;
+            string? oncekiDepartman = null;
+          }
+          @foreach (var personel in Model.Personeller)
           {
+            if (gruplu && (ilkSatir || personel.DepartmanAdi != oncekiDepartman))
+            {
+              var grupSayisi = Model.Personeller.Count(p => p.DepartmanAdi == personel.DepartmanAdi);
+              <tr class="grup-baslik">
+                <td colspan="7">
+                  <i class="bi bi-building"></i>
+                  @(personel.DepartmanAdi ?? "Departmanı atanmamış")
+                  <span class="soluk">(@grupSayisi)</span>
+                </td>
+              </tr>
+              ilkSatir = false;
+              oncekiDepartman = personel.DepartmanAdi;
+            }
             var rolSinifi = personel.RolId switch
             {
                 Role.AdminId => "rozet-admin",

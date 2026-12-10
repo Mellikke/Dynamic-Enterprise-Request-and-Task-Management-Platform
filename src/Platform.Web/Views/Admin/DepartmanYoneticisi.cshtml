@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
 
 <p class="sayfa-aciklama">
-  Yönetici olarak sadece bu departmanda çalışan, aktif ve Yönetici rolündeki personel seçilebilir.
-  Mevcut yöneticinin rolü değiştirilmez.
+  Bu departmanda çalışan aktif personelden birini seçin; seçilen kişinin rolü otomatik olarak Yönetici yapılır.
+  Yerinden alınan önceki yöneticinin rolü Çalışan'a döner.
 </p>
 
 @if (!kayitAcik)
@@ -43,8 +43,8 @@
     <div class="uyari uyari-dikkat">
       <i class="bi bi-exclamation-triangle"></i>
       Bu departmanda yönetici olarak atanabilecek personel yok. Atanabilmesi için personelin bu departmanda çalışması,
-      aktif olması, Yönetici rolünde olması ve başka bir departmanı yönetmemesi gerekir.
-      Bir personelin rolünü <a class="tablo-link" asp-controller="Admin" asp-action="Personeller">Çalışanlar</a>
+      aktif olması ve başka bir departmanı yönetmemesi gerekir.
+      Personelin departmanını <a class="tablo-link" asp-controller="Admin" asp-action="Personeller">Çalışanlar</a>
       sayfasından değiştirebilirsin.
     </div>
 
